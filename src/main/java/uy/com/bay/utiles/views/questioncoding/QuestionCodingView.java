@@ -305,8 +305,9 @@ public class QuestionCodingView extends VerticalLayout {
 				Sheet sheet = workbook.getSheetAt(0);
 				Row headerRow = sheet.getRow(0);
 				List<String> headers = new ArrayList<>();
+				DataFormatter headerFormatter = new DataFormatter();
 				for (Cell cell : headerRow) {
-					headers.add(cell.getStringCellValue());
+					headers.add(headerFormatter.formatCellValue(cell).trim());
 				}
 
 				List<ColumnMapping> selected = columnMappings.stream().filter(ColumnMapping::isToCode)
@@ -314,7 +315,9 @@ public class QuestionCodingView extends VerticalLayout {
 				boolean allHeadersValid = true;
 				for (ColumnMapping mapping : selected) {
 					String originalName = mapping.getQuestionVariable() != null ? mapping.getQuestionVariable() : "";
-					if (!headers.contains(originalName + "-CODIGO") && !mapping.isGenerateCodes()) {
+					String expectedHeader = (originalName + "-CODIGO").trim();
+					boolean headerFound = headers.stream().anyMatch(h -> h.equalsIgnoreCase(expectedHeader));
+					if (!headerFound && !mapping.isGenerateCodes()) {
 						allHeadersValid = false;
 						logger.warn("no se encontró " + originalName + "-CODIGO");
 						break;
@@ -558,8 +561,9 @@ public class QuestionCodingView extends VerticalLayout {
 				Sheet sheet = workbook.getSheetAt(0);
 				Row headerRow = sheet.getRow(0);
 				List<String> headers = new ArrayList<>();
+				DataFormatter headerFormatter = new DataFormatter();
 				for (Cell cell : headerRow) {
-					headers.add(cell.getStringCellValue());
+					headers.add(headerFormatter.formatCellValue(cell).trim());
 				}
 
 				List<ColumnMapping> selectedMappings = columnMappings.stream().filter(ColumnMapping::isToCode)
@@ -567,7 +571,9 @@ public class QuestionCodingView extends VerticalLayout {
 				boolean allHeadersValid = true;
 				for (ColumnMapping mapping : selectedMappings) {
 					String originalName = mapping.getQuestionVariable() != null ? mapping.getQuestionVariable() : "";
-					if (!headers.contains(originalName + "-CODIGO") && !mapping.isGenerateCodes()) {
+					String expectedHeader = (originalName + "-CODIGO").trim();
+					boolean headerFound = headers.stream().anyMatch(h -> h.equalsIgnoreCase(expectedHeader));
+					if (!headerFound && !mapping.isGenerateCodes()) {
 						allHeadersValid = false;
 						logger.warn("no se encontró " + originalName + "-CODIGO");
 						break;
