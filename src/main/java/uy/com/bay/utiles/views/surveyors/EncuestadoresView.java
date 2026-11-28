@@ -319,7 +319,15 @@ public class EncuestadoresView extends Div implements BeforeEnterObserver {
 		exportButton.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
 		exportButton.addClickListener(e -> showExportDialog());
 
-		HorizontalLayout titleLayout = new HorizontalLayout(title, addButton, exportButton);
+		Button balancesReportButton = new Button("Reporte de saldos");
+		balancesReportButton.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+		balancesReportButton.getElement().setAttribute("title",
+				"Descarga un Excel con el saldo de cada encuestador y el detalle de sus movimientos");
+		Anchor balancesReportLink = new Anchor(createBalancesReportStreamResource(), "");
+		balancesReportLink.getElement().setAttribute("download", true);
+		balancesReportLink.add(balancesReportButton);
+
+		HorizontalLayout titleLayout = new HorizontalLayout(title, addButton, exportButton, balancesReportLink);
 		titleLayout.setWidthFull();
 		titleLayout.setAlignItems(Alignment.BASELINE); // Align items nicely
 		titleLayout.setFlexGrow(1, title); // Title takes available space
@@ -454,6 +462,22 @@ public class EncuestadoresView extends Div implements BeforeEnterObserver {
 				return new ByteArrayInputStream(excelOutput.toByteArray());
 			} catch (IOException e) {
 				Notification.show("Error al generar el archivo Excel", 3000, Notification.Position.MIDDLE)
+						.addThemeVariants(NotificationVariant.LUMO_ERROR);
+				return new ByteArrayInputStream(new byte[0]);
+			}
+		});
+	}
+
+	private StreamResource createBalancesReportStreamResource() {
+		String date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+		return new StreamResource("saldos_encuestadores_" + date + ".xlsx", () -> {
+			try {
+				List<Surveyor> surveyors = encuestadorService.findAll();
+				ByteArrayOutputStream excelOutput = SurveyorMovementsExcelGenerator.generateBalancesReport(surveyors,
+						journalEntryService.findAllSurveyorMovements());
+				return new ByteArrayInputStream(excelOutput.toByteArray());
+			} catch (IOException e) {
+				Notification.show("Error al generar el reporte de saldos", 3000, Notification.Position.MIDDLE)
 						.addThemeVariants(NotificationVariant.LUMO_ERROR);
 				return new ByteArrayInputStream(new byte[0]);
 			}

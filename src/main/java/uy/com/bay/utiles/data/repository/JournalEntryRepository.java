@@ -12,6 +12,7 @@ import uy.com.bay.utiles.data.ExpenseReport;
 import uy.com.bay.utiles.data.JournalEntry;
 import uy.com.bay.utiles.data.Study;
 import uy.com.bay.utiles.data.Surveyor;
+import uy.com.bay.utiles.data.SurveyorMovementDTO;
 
 public interface JournalEntryRepository
 		extends JpaRepository<JournalEntry, Long>, JpaSpecificationExecutor<JournalEntry> {
@@ -21,6 +22,15 @@ public interface JournalEntryRepository
 	List<JournalEntry> findAllByStudyOrderByDateAsc(Study study);
 
 	List<JournalEntry> findAllByExpenseReport(ExpenseReport expenseReport);
+
+	/**
+	 * Todos los movimientos con encuestador, como proyección liviana, ordenados por
+	 * encuestador y fecha. Usado por el reporte de saldos de encuestadores.
+	 */
+	@Query("SELECT new uy.com.bay.utiles.data.SurveyorMovementDTO(sv.id, je.date, je.operation, je.amount, "
+			+ "je.source, je.detail, je.obs, st.name) FROM JournalEntry je JOIN je.surveyor sv "
+			+ "LEFT JOIN je.study st ORDER BY sv.id, je.date, je.id")
+	List<SurveyorMovementDTO> findAllSurveyorMovements();
 
 	/**
 	 * Sums the amount of the {@link uy.com.bay.utiles.data.ExpenseTransfer}
