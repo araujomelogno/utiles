@@ -54,6 +54,7 @@ import uy.com.bay.utiles.data.Source;
 import uy.com.bay.utiles.data.Surveyor;
 import uy.com.bay.utiles.services.ExcelReportGenerator;
 import uy.com.bay.utiles.services.ExpenseReportFileService;
+import uy.com.bay.utiles.services.SurveyorMovementsExcelGenerator;
 import uy.com.bay.utiles.services.ExpenseTransferFileService;
 import uy.com.bay.utiles.services.JournalEntryService;
 import uy.com.bay.utiles.services.SurveyorService;
@@ -318,7 +319,15 @@ public class EncuestadoresView extends Div implements BeforeEnterObserver {
 		exportButton.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
 		exportButton.addClickListener(e -> showExportDialog());
 
-		HorizontalLayout titleLayout = new HorizontalLayout(title, addButton, exportButton);
+		Button balancesReportButton = new Button("Reporte de saldos");
+		balancesReportButton.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+		balancesReportButton.getElement().setAttribute("title",
+				"Descarga un Excel con el saldo de cada encuestador y el detalle de sus movimientos");
+		Anchor balancesReportLink = new Anchor(createBalancesReportStreamResource(), "");
+		balancesReportLink.getElement().setAttribute("download", true);
+		balancesReportLink.add(balancesReportButton);
+
+		HorizontalLayout titleLayout = new HorizontalLayout(title, addButton, exportButton, balancesReportLink);
 		titleLayout.setWidthFull();
 		titleLayout.setAlignItems(Alignment.BASELINE); // Align items nicely
 		titleLayout.setFlexGrow(1, title); // Title takes available space
@@ -404,7 +413,7 @@ public class EncuestadoresView extends Div implements BeforeEnterObserver {
 
 			Button exportButton = new Button("Exportar");
 			exportButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-			Anchor downloadLink = new Anchor(createExcelStreamResource(journalEntries), "");
+			Anchor downloadLink = new Anchor(createExcelStreamResource(this.encuestador, journalEntries), "");
 			downloadLink.getElement().setAttribute("download", true);
 			downloadLink.add(exportButton);
 
@@ -459,10 +468,26 @@ public class EncuestadoresView extends Div implements BeforeEnterObserver {
 		});
 	}
 
-	private StreamResource createExcelStreamResource(List<JournalEntry> journalEntries) {
-		return new StreamResource("movimientos_gasto.xlsx", () -> {
+	private StreamResource createBalancesReportStreamResource() {
+		String date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+		return new StreamResource("saldos_encuestadores_" + date + ".xlsx", () -> {
 			try {
-				ByteArrayOutputStream excelOutput = ExcelReportGenerator.generateExcel(journalEntries);
+				List<Surveyor> surveyors = encuestadorService.findAll();
+				ByteArrayOutputStream excelOutput = SurveyorMovementsExcelGenerator.generateBalancesReport(surveyors,
+						journalEntryService.findAllSurveyorMovements());
+				return new ByteArrayInputStream(excelOutput.toByteArray());
+			} catch (IOException e) {
+				Notification.show("Error al generar el reporte de saldos", 3000, Notification.Position.MIDDLE)
+						.addThemeVariants(NotificationVariant.LUMO_ERROR);
+				return new ByteArrayInputStream(new byte[0]);
+			}
+		});
+	}
+
+	private StreamResource createExcelStreamResource(Surveyor surveyor, List<JournalEntry> journalEntries) {
+		return new StreamResource(movementsFileName(surveyor), () -> {
+			try {
+				ByteArrayOutputStream excelOutput = SurveyorMovementsExcelGenerator.generate(surveyor, journalEntries);
 				return new ByteArrayInputStream(excelOutput.toByteArray());
 			} catch (IOException e) {
 				Notification.show("Error al generar el archivo Excel", 3000, Notification.Position.MIDDLE)
@@ -470,6 +495,15 @@ public class EncuestadoresView extends Div implements BeforeEnterObserver {
 				return new ByteArrayInputStream(new byte[0]);
 			}
 		});
+	}
+
+	private static String movementsFileName(Surveyor surveyor) {
+		String name = surveyor != null ? surveyor.getName().trim() : "";
+		// Sin tildes ni caracteres especiales para que el nombre de archivo sea seguro
+		name = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+				.replaceAll("[^A-Za-z0-9]+", "_").replaceAll("^_+|_+$", "");
+		String date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+		return "movimientos_gasto" + (name.isEmpty() ? "" : "_" + name) + "_" + date + ".xlsx";
 	}
 
 	private void showLiquidationDialog() {

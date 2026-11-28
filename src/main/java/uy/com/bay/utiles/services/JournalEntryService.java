@@ -25,6 +25,7 @@ import uy.com.bay.utiles.data.JournalEntry;
 import uy.com.bay.utiles.data.JournalEntryReportDTO;
 import uy.com.bay.utiles.data.Study;
 import uy.com.bay.utiles.data.Surveyor;
+import uy.com.bay.utiles.data.SurveyorMovementDTO;
 import uy.com.bay.utiles.data.repository.JournalEntryRepository;
 
 @Service
@@ -45,6 +46,14 @@ public class JournalEntryService {
 
 	public List<JournalEntry> findBySurveyor(Surveyor surveyor) {
 		return repository.findAllBySurveyorOrderByDateAsc(surveyor);
+	}
+
+	/**
+	 * Movimientos de todos los encuestadores (proyección liviana, sin adjuntos),
+	 * ordenados por encuestador y fecha.
+	 */
+	public List<SurveyorMovementDTO> findAllSurveyorMovements() {
+		return repository.findAllSurveyorMovements();
 	}
 
 	public List<JournalEntry> findAllByStudy(Study study) {

@@ -97,6 +97,11 @@ public class QuestionCodingView extends VerticalLayout {
 		step3 = createStep3();
 		step4 = createStep4();
 
+		// La vista ocupa todo el alto disponible y cada paso (setSizeFull) se
+		// estira sobre ese alto. Los pasos ya tienen su propio padding.
+		setSizeFull();
+		setPadding(false);
+		setSpacing(false);
 		add(step1, step2, step3, step4);
 		showStep(1);
 	}
@@ -282,6 +287,9 @@ public class QuestionCodingView extends VerticalLayout {
 
 		VerticalLayout layout = new VerticalLayout(header, grid, new HorizontalLayout(prevButton, nextButton));
 		layout.setSizeFull();
+		// La grilla toma todo el alto libre entre el título y los botones
+		grid.setSizeFull();
+		layout.setFlexGrow(1, grid);
 		layout.setJustifyContentMode(JustifyContentMode.CENTER);
 		layout.setDefaultHorizontalComponentAlignment(Alignment.CENTER);
 		layout.getStyle().set("text-align", "center");
@@ -305,8 +313,9 @@ public class QuestionCodingView extends VerticalLayout {
 				Sheet sheet = workbook.getSheetAt(0);
 				Row headerRow = sheet.getRow(0);
 				List<String> headers = new ArrayList<>();
+				DataFormatter headerFormatter = new DataFormatter();
 				for (Cell cell : headerRow) {
-					headers.add(cell.getStringCellValue());
+					headers.add(headerFormatter.formatCellValue(cell).trim());
 				}
 
 				List<ColumnMapping> selected = columnMappings.stream().filter(ColumnMapping::isToCode)
@@ -314,7 +323,9 @@ public class QuestionCodingView extends VerticalLayout {
 				boolean allHeadersValid = true;
 				for (ColumnMapping mapping : selected) {
 					String originalName = mapping.getQuestionVariable() != null ? mapping.getQuestionVariable() : "";
-					if (!headers.contains(originalName + "-CODIGO") && !mapping.isGenerateCodes()) {
+					String expectedHeader = (originalName + "-CODIGO").trim();
+					boolean headerFound = headers.stream().anyMatch(h -> h.equalsIgnoreCase(expectedHeader));
+					if (!headerFound && !mapping.isGenerateCodes()) {
 						allHeadersValid = false;
 						logger.warn("no se encontró " + originalName + "-CODIGO");
 						break;
@@ -402,16 +413,19 @@ public class QuestionCodingView extends VerticalLayout {
 						qCode.setCode(questionCode);
 						question.getCodes().add(qCode);
 					}
-					aiInput.getQuestions().add(question);
 
-					// Extract data for the prompt
+					// Extract data for the prompt (sin respuestas vacías)
 					Map<String, String> questionResponses = getColumnDataMapByRepsonseId(surveyWorkbook,
 							mapping.getQuestionVariable());
-					if (questionResponses.isEmpty())
-						throw new Exception("El archivo no contiene respuestas para " + mapping.getQuestionVariable());
+					if (questionResponses.isEmpty()) {
+						logger.warn("No hay respuestas no vacías para {}, se omite la codificación", columnName);
+						Notification.show("No hay respuestas para codificar en " + columnName + ", se omite.");
+						continue;
+					}
+					aiInput.getQuestions().add(question);
 					Integer size = questionResponses.size();
 					int batchSize = 50;
-					int iterCount = size / batchSize + 1;
+					int iterCount = (size + batchSize - 1) / batchSize;
 					for (int i = 0; i < iterCount; i++) {
 						Integer row = 1 + i * batchSize;
 
@@ -558,8 +572,9 @@ public class QuestionCodingView extends VerticalLayout {
 				Sheet sheet = workbook.getSheetAt(0);
 				Row headerRow = sheet.getRow(0);
 				List<String> headers = new ArrayList<>();
+				DataFormatter headerFormatter = new DataFormatter();
 				for (Cell cell : headerRow) {
-					headers.add(cell.getStringCellValue());
+					headers.add(headerFormatter.formatCellValue(cell).trim());
 				}
 
 				List<ColumnMapping> selectedMappings = columnMappings.stream().filter(ColumnMapping::isToCode)
@@ -567,7 +582,9 @@ public class QuestionCodingView extends VerticalLayout {
 				boolean allHeadersValid = true;
 				for (ColumnMapping mapping : selectedMappings) {
 					String originalName = mapping.getQuestionVariable() != null ? mapping.getQuestionVariable() : "";
-					if (!headers.contains(originalName + "-CODIGO") && !mapping.isGenerateCodes()) {
+					String expectedHeader = (originalName + "-CODIGO").trim();
+					boolean headerFound = headers.stream().anyMatch(h -> h.equalsIgnoreCase(expectedHeader));
+					if (!headerFound && !mapping.isGenerateCodes()) {
 						allHeadersValid = false;
 						logger.warn("no se encontró " + originalName + "-CODIGO");
 						break;
@@ -1025,6 +1042,10 @@ public class QuestionCodingView extends VerticalLayout {
 								value = Double.valueOf(cell.getNumericCellValue()).toString();
 							else
 								value = cell.getStringCellValue();
+
+							// No se envían a codificar las respuestas vacías
+							if (value == null || value.trim().isEmpty())
+								continue;
 
 							String key = null;
 							if (caseIdColumnIndex != -1) {
