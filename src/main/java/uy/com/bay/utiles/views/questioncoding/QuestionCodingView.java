@@ -97,6 +97,11 @@ public class QuestionCodingView extends VerticalLayout {
 		step3 = createStep3();
 		step4 = createStep4();
 
+		// La vista ocupa todo el alto disponible y cada paso (setSizeFull) se
+		// estira sobre ese alto. Los pasos ya tienen su propio padding.
+		setSizeFull();
+		setPadding(false);
+		setSpacing(false);
 		add(step1, step2, step3, step4);
 		showStep(1);
 	}
@@ -282,6 +287,9 @@ public class QuestionCodingView extends VerticalLayout {
 
 		VerticalLayout layout = new VerticalLayout(header, grid, new HorizontalLayout(prevButton, nextButton));
 		layout.setSizeFull();
+		// La grilla toma todo el alto libre entre el título y los botones
+		grid.setSizeFull();
+		layout.setFlexGrow(1, grid);
 		layout.setJustifyContentMode(JustifyContentMode.CENTER);
 		layout.setDefaultHorizontalComponentAlignment(Alignment.CENTER);
 		layout.getStyle().set("text-align", "center");
